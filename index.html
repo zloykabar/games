@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Ходилка</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a2f1f 0%, #2d4a2d 100%);
+            font-family: 'Minecraft', 'Courier New', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .game-container {
+            max-width: 1000px;
+            width: 100%;
+            background: #8b8b8b;
+            border: 8px solid #4c4c4c;
+            box-shadow: inset -4px -4px #2b2b2b, inset 4px 4px #bebebe;
+            padding: 24px;
+        }
+        h1 {
+            text-align: center;
+            margin: 0 0 16px 0;
+            color: #d0f0d0;
+            text-shadow: 4px 4px #2d2d2d;
+            font-size: 36px;
+            letter-spacing: 2px;
+            word-break: break-word;
+        }
+        .board-wrapper {
+            background: #6b6b6b;
+            border: 6px solid #3b3b3b;
+            box-shadow: inset -2px -2px #1e1e1e, inset 2px 2px #a1a1a1;
+            padding: 16px;
+            margin-bottom: 20px;
+            overflow-x: auto;
+        }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(10, minmax(60px, 1fr));
+            gap: 6px;
+            background: #4a4a4a;
+            padding: 8px;
+            border: 4px solid #2b2b2b;
+            min-width: fit-content;
+        }
+        .cell {
+            aspect-ratio: 1 / 1;
+            background: #7c7c7c;
+            border: 4px solid;
+            border-color: #a8a8a8 #4d4d4d #4d4d4d #a8a8a8;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+            text-align: center;
+            color: #1e1e1e;
+            position: relative;
+            image-rendering: pixelated;
+            transition: 0.1s;
+            padding: 4px;
+        }
+        .cell.special {
+            background: #b47c5e;
+            border-color: #e6b17e #6b4f3a #6b4f3a #e6b17e;
+        }
+        .cell.start {
+            background: #5b9c5b;
+            border-color: #8bc38b #2e612e #2e612e #8bc38b;
+        }
+        .cell.end {
+            background: #d87c3a;
+            border-color: #f0b38a #8a4f23 #8a4f23 #f0b38a;
+        }
+        .players-on-cell {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            justify-content: center;
+            margin-top: 4px;
+        }
+        .player-token {
+            width: 26px;
+            height: 26px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            filter: drop-shadow(2px 2px 0 #2d2d2d);
+        }
+        /* Стили под скины Minecraft (упрощённые цвета) */
+        .player-0 { background-color: #44aaff; border-radius: 4px 12px 4px 12px; } /* Стив (синий) */
+        .player-1 { background-color: #ffaa44; border-radius: 12px 4px 12px 4px; } /* Александрит (оранжевый) */
+        .player-2 { background-color: #aa44ff; border-radius: 50% 4px 50% 4px; } /* Эндермен (фиолетовый) */
+        .player-3 { background-color: #44ffaa; border-radius: 4px 50% 4px 50%; } /* Крипер (зелёный) */
+        .player-token::after {
+            content: "⛏️";
+            font-size: 16px;
+            line-height: 1;
+            display: block;
+            text-align: center;
+            color: white;
+            text-shadow: 2px 2px 0 black;
+        }
+
+        .controls-panel {
+            background: #5a5a5a;
+            border: 6px solid #2f2f2f;
+            box-shadow: inset -2px -2px #1a1a1a, inset 2px 2px #a0a0a0;
+            padding: 20px;
+            color: white;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 24px;
+            justify-content: space-between;
+        }
+        .players-info {
+            flex: 2;
+            min-width: 250px;
+        }
+        .player-stat {
+            background: #3d3d3d;
+            border: 4px solid;
+            border-color: #646464 #1f1f1f #1f1f1f #646464;
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 18px;
+        }
+        .player-stat.active {
+            border-color: #fff3a0 #7f6b3a #7f6b3a #fff3a0;
+            background: #4f4f4f;
+        }
+        .dice-area {
+            flex: 1;
+            min-width: 180px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+        .dice-block {
+            background: #2d2d2d;
+            border: 6px solid;
+            border-color: #686868 #000000 #000000 #686868;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .dice {
+            width: 80px;
+            height: 80px;
+            background: #d0d0d0;
+            border: 4px solid #6b6b6b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            font-weight: bold;
+            color: #1a1a1a;
+            image-rendering: pixelated;
+            box-shadow: inset -2px -2px #3f3f3f, inset 2px 2px #f0f0f0;
+            margin-bottom: 16px;
+        }
+        .btn {
+            background: #8b8b8b;
+            border: 6px solid #3f3f3f;
+            border-color: #c6c6c6 #4b4b4b #4b4b4b #c6c6c6;
+            color: white;
+            font-family: inherit;
+            font-size: 28px;
+            font-weight: bold;
+            padding: 12px 28px;
+            cursor: pointer;
+            text-shadow: 3px 3px 0 #2b2b2b;
+            transition: 0.05s linear;
+            width: 100%;
+        }
+        .btn:active {
+            border-color: #4b4b4b #c6c6c6 #c6c6c6 #4b4b4b;
+            transform: translate(2px, 2px);
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            pointer-events: none;
+            filter: grayscale(0.5);
+        }
+        .task-popup {
+            background: #2d2d2d;
+            border: 8px solid #5a5a5a;
+            border-color: #9b9b9b #1f1f1f #1f1f1f #9b9b9b;
+            padding: 20px;
+            margin-top: 16px;
+            color: #f0f0f0;
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .task-popup span {
+            background: #1a1a1a;
+            padding: 12px;
+            border: 4px solid #7b7b7b;
+            flex: 1;
+        }
+        .footer {
+            margin-top: 20px;
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>⛏️ MINECRAFT ХОДИЛКА ⛏️</h1>
+
+        <div class="board-wrapper">
+            <div class="board" id="board"></div>
+        </div>
+
+        <div class="controls-panel">
+            <div class="players-info" id="playersInfo"></div>
+
+            <div class="dice-area">
+                <div class="dice-block">
+                    <div class="dice" id="diceValue">?</div>
+                    <button class="btn" id="rollBtn">БРОСОК</button>
+                </div>
+                <div class="task-popup" id="taskBox">
+                    <span id="taskText">Нажми БРОСОК</span>
+                </div>
+                <button class="btn" id="resetBtn" style="font-size: 20px;">🔄 НОВАЯ ИГРА</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ---------- НАСТРОЙКИ ИГРЫ ----------
+            const BOARD_SIZE = 40; // 40 клеток (10x4 визуально, но храним линейно)
+            const PLAYER_COLORS = ['player-0', 'player-1', 'player-2', 'player-3'];
+
+            // Массив специальных клеток: индекс -> задание
+            const TASKS = {
+                3: "Съешь яблоко! Пропусти ход.",
+                7: "Нашел алмаз! +1 бросок бесплатно.",
+                12: "Крипер: подвинься назад на 2 клетки.",
+                15: "Золотое яблоко! Перейди на 20.",
+                18: "Попал в паутину. Пропусти ход.",
+                22: "Ты нашел карту! Дополнительный ход.",
+                26: "Ограбление: вернись на 5 клеток назад.",
+                30: "Редстоун механизм: поменяйся местами с лидером.",
+                33: "Скелет: подвинься вперед на 3 клетки.",
+                37: "Выход в Эндер мир. Отдохни ход.",
+                39: "Портал Края! Почти финиш, но пропусти ход."
+            };
+
+            // ---------- СОСТОЯНИЕ ----------
+            let players = [];
+            let currentPlayerIndex = 0;
+            let diceResult = 0;
+            let gameOver = false;
+            let extraTurn = false; // для заданий с доп. ходом
+
+            // DOM элементы
+            const boardEl = document.getElementById('board');
+            const playersInfoEl = document.getElementById('playersInfo');
+            const diceValueEl = document.getElementById('diceValue');
+            const rollBtn = document.getElementById('rollBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const taskText = document.getElementById('taskText');
+
+            // ---------- ИНИЦИАЛИЗАЦИЯ ----------
+            function initGame(numberOfPlayers = 2) {
+                // Создаём игроков (от 2 до 4)
+                players = [];
+                for (let i = 0; i < Math.min(4, Math.max(2, numberOfPlayers)); i++) {
+                    players.push({
+                        id: i,
+                        position: 0, // старт с клетки 0
+                        colorClass: PLAYER_COLORS[i % PLAYER_COLORS.length],
+                    });
+                }
+                currentPlayerIndex = 0;
+                gameOver = false;
+                extraTurn = false;
+                diceResult = 0;
+                diceValueEl.textContent = '?';
+                taskText.textContent = 'Нажми БРОСОК';
+                renderBoard();
+                renderPlayersInfo();
+            }
+
+            // Отрисовка доски (40 клеток)
+            function renderBoard() {
+                boardEl.innerHTML = '';
+                for (let i = 0; i < BOARD_SIZE; i++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    // Особые типы клеток
+                    if (i === 0) cell.classList.add('start');
+                    else if (i === BOARD_SIZE - 1) cell.classList.add('end');
+                    else if (TASKS[i]) cell.classList.add('special');
+
+                    // номер клетки
+                    const numberSpan = document.createElement('div');
+                    numberSpan.style.fontSize = '18px';
+                    numberSpan.style.color = '#ffefc0';
+                    numberSpan.style.textShadow = '2px 2px 0 #3f3f3f';
+                    numberSpan.textContent = i + 1; // показываем от 1 до 40
+                    cell.appendChild(numberSpan);
+
+                    // Игроки на этой клетке
+                    const playersOnCell = players.filter(p => p.position === i);
+                    if (playersOnCell.length > 0) {
+                        const playersDiv = document.createElement('div');
+                        playersDiv.className = 'players-on-cell';
+                        playersOnCell.forEach(p => {
+                            const token = document.createElement('div');
+                            token.className = `player-token ${p.colorClass}`;
+                            playersDiv.appendChild(token);
+                        });
+                        cell.appendChild(playersDiv);
+                    }
+
+                    boardEl.appendChild(cell);
+                }
+            }
+
+            // Информация об игроках (кто ходит)
+            function renderPlayersInfo() {
+                let html = '';
+                players.forEach((p, idx) => {
+                    const isActive = (idx === currentPlayerIndex && !gameOver);
+                    html += `<div class="player-stat ${isActive ? 'active' : ''}">
+                        <div class="player-token ${p.colorClass}" style="width:32px; height:32px;"></div>
+                        <div style="flex:1;">Игрок ${idx+1} (кл. ${p.position+1})</div>
+                    </div>`;
+                });
+                playersInfoEl.innerHTML = html;
+            }
+
+            // Ход игрока
+            function takeTurn() {
+                if (gameOver) return;
+
+                const player = players[currentPlayerIndex];
+                if (!player) return;
+
+                // Генерация кубика 1-6
+                diceResult = Math.floor(Math.random() * 6) + 1;
+                diceValueEl.textContent = diceResult;
+
+                let newPos = player.position + diceResult;
+                let message = `Игрок ${currentPlayerIndex+1} выбросил ${diceResult}.`;
+
+                // Проверка на выход за пределы
+                if (newPos >= BOARD_SIZE - 1) {
+                    // Победа
+                    player.position = BOARD_SIZE - 1;
+                    gameOver = true;
+                    taskText.textContent = `🏆 ИГРОК ${currentPlayerIndex+1} ПОБЕДИЛ! 🏆`;
+                    renderBoard();
+                    renderPlayersInfo();
+                    return;
+                }
+
+                // Перемещаем
+                player.position = newPos;
+
+                // Проверка задания на новой клетке
+                if (TASKS[newPos]) {
+                    message += ` Задание: ${TASKS[newPos]}`;
+                    taskText.textContent = TASKS[newPos];
+                    applyTask(newPos, player);
+                } else {
+                    taskText.textContent = 'Обычная клетка';
+                }
+
+                // Рендерим доску
+                renderBoard();
+                
+                // Определяем следующего игрока (если не доп.ход и не GameOver)
+                if (!gameOver) {
+                    if (extraTurn) {
+                        // Доп. ход для этого же игрока (сбросить после использования)
+                        extraTurn = false;
+                        // не меняем индекс
+                    } else {
+                        currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+                    }
+                }
+                renderPlayersInfo();
+            }
+
+            // Применение эффектов заданий
+            function applyTask(cellIndex, player) {
+                const task = TASKS[cellIndex];
+                let leaderId = -1;
+                let leaderPos = -1;
+
+                switch (cellIndex) {
+                    case 3: // Пропуск хода — просто переключаем на следующего (эффект: после завершения функции currentPlayerIndex сдвинется в обычном режиме, но нам нужно пропустить ещё раз? Проще: установить доп пропуск, сдвинем индекс еще раз. Но проще: если задание подразумевает пропуск, мы уже после броска переключили игрока, но нам нужно пропустить и следующего? Или текущий теряет следующий ход. По механике: "Пропусти ход" значит после выполнения текущего действия, этот игрок пропускает следующий цикл. Реализуем так: добавим флаг skipNext для игрока. Но для простоты и разнообразия сделаем: игрок сразу перемещается назад или вперед, или временно пропускает. Сделаем несколько иначе: некоторые задания срабатывают немедленно.
+                    // упростим: 
+                    // Пропустить ход = дополнительный сдвиг currentPlayerIndex.
+                    case 3: // съел яблоко - пропуск хода
+                    case 18: // паутина - пропуск
+                    case 37: // эндер мир - пропуск
+                    case 39: // портал края - пропуск
+                        // Сдвигаем ещё раз после завершения (но потом в takeTurn мы опять сдвинем, надо защитить)
+                        // Лучше: установим флаг, что следующий игрок будет пропущен. Но проще сделаем немедленный сдвиг индекса, но учтем что в конце takeTurn еще раз сдвинет.
+                        // Чтобы избежать двойного сдвига: установим extraSkip = true и обработаем после.
+                        // Сделаем по-другому: пусть пропуск хода действует на текущего игрока, т.е. мы не меняем игрока после этого, а меняем дважды? 
+                        // Самый простой способ: если пропуск хода, то мы делаем currentPlayerIndex = (currentPlayerIndex + 1) % players.length; прямо здесь, но тогда в конце takeTurn не надо сдвигать. 
+                        // Поэтому добавим условие: если задание привело к пропуску, то мы не применяем обычный переход в конце (для этого в takeTurn будем проверять глобальный флаг skipNormalTurn, а в конце его учитывать. 
+                        // Введем флаг skipNextPlayerSwitch. Но проще: сделаем это через extraTurn?
+                        // Ещё раз: хотим чтобы после завершения этой функции ход перешел к следующему игроку минуя один ход этого. 
+                        // Ок, установим extraTurn = false и сделаем дополнительный сдвиг индекса.
+                        setTimeout(() => { // чуть позже чтобы не пересекаться
+                            if (!gameOver) {
+                                currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+                                renderPlayersInfo();
+                            }
+                        }, 50);
+                        break;
+                    case 7: // +1 бросок (доп. ход)
+                        extraTurn = true;
+                        break;
+                    case 12: // назад на 2
+                        player.position = Math.max(0, player.position - 2);
+                        break;
+                    case 15: // телепорт на 20 (индекс 19)
+                        player.position = 19;
+                        break;
+                    case 22: // доп ход
+                        extraTurn = true;
+                        break;
+                    case 26: // назад на 5
+                        player.position = Math.max(0, player.position - 5);
+                        break;
+                    case 30: // поменяться с лидером
+                        // найти игрока с макс позицией
+                        let maxPos = -1;
+                        let maxPlayer = null;
+                        players.forEach(p => {
+                            if (p.id !== player.id && p.position > maxPos) {
+                                maxPos = p.position;
+                                maxPlayer = p;
+                            }
+                        });
+                        if (maxPlayer) {
+                            let temp = player.position;
+                            player.position = maxPlayer.position;
+                            maxPlayer.position = temp;
+                        }
+                        break;
+                    case 33: // вперед на 3
+                        player.position = Math.min(BOARD_SIZE-1, player.position + 3);
+                        break;
+                    default: break;
+                }
+                // Если мы изменили позицию, проверим не финиш ли (повторно после телепорта)
+                if (player.position >= BOARD_SIZE - 1) {
+                    player.position = BOARD_SIZE - 1;
+                    gameOver = true;
+                    taskText.textContent = `🏆 ИГРОК ${currentPlayerIndex+1} ПОБЕДИЛ! 🏆`;
+                }
+                renderBoard();
+            }
+
+            // Обработчик броска кубика
+            function handleRoll() {
+                if (gameOver) return;
+                takeTurn();
+            }
+
+            // Сброс
+            function resetGame() {
+                let num = players.length || 2;
+                initGame(num);
+            }
+
+            // Привязка событий
+            rollBtn.addEventListener('click', handleRoll);
+            resetBtn.addEventListener('click', () => {
+                let newCount = prompt('Введите количество игроков (2-4):', '2');
+                let num = parseInt(newCount);
+                if (isNaN(num) || num < 2) num = 2;
+                if (num > 4) num = 4;
+                initGame(num);
+            });
+
+            // Инициализация по умолчанию (2 игрока)
+            initGame(2);
+
+        })();
+    </script>
+</body>
+</html>
